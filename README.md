@@ -16,4 +16,7 @@ reported as not covered instead of guessed.
 `.github/workflows/price-alerts.yml`, every 5 minutes) asks ChatFi's server to check CoinGecko prices and
 send a push notification when a target is crossed.
 
-More coming: chart pins from CoinGecko onchain trades and news.
+## Chart pins
+
+`pins.ts`. Marks the standout candles on a token chart (biggest moves, volume spikes). Tap a pin to open a
+card with the move, the volume and a link to the pool. Large-trade and news pins from CoinGecko come next.
