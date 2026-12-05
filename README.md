@@ -20,3 +20,17 @@ send a push notification when a target is crossed.
 
 `pins.ts`. Marks the standout candles on a token chart (biggest moves, volume spikes). Tap a pin to open a
 card with the move, the volume and a link to the pool. Large-trade and news pins from CoinGecko come next.
+
+## Token check
+
+`TokenCheckScreen.tsx` and `tokenCheck.ts`. Scan a token QR code or paste an address and get a plain-language
+safety check before you buy: liquidity, pool age, mint and freeze authority, holder concentration and recent
+selling, plus an overall verdict. Each check is labeled Good, Caution or Risk, and anything the data does not
+cover is shown as Unknown instead of guessed.
+
+### How CoinGecko API is used
+
+The app calls ChatFi's own `/api/token-check` route. The server asks CoinGecko's onchain endpoints for the
+token's info (holders), its pools (liquidity, age, buy and sell counts) and reads the mint account from Solana
+for the mint and freeze authority. The CoinGecko key stays on the server and is never in the APK. Market data
+by CoinGecko is credited on the result screen.
