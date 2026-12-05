@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/shared/AppText';
 import TextInput from '../components/shared/AppTextInput';
 import QRScanModal from '../components/shared/QRScanModal';
+import DotField from '../components/shared/DotField';
 import { Pulse, Bone } from './Skeleton';
 import { extractMint, fetchTokenCheck, TokenCheckResult, Level } from './tokenCheck';
 
@@ -57,6 +58,7 @@ export default function TokenCheckScreen({ visible, onClose, onBuy, initialMint 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#000' }}>
+        <DotField fadeHeight={560} />
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14, paddingHorizontal: 16, paddingTop: 44, paddingBottom: 8 }}>
           <TouchableOpacity onPress={onClose} accessibilityLabel="Close" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: '#161616', alignItems: 'center', justifyContent: 'center' }}>
             <Ionicons name="arrow-back" size={22} color="#fff" />
