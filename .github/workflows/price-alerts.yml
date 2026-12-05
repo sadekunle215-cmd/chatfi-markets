@@ -1,5 +1,5 @@
 name: price-alerts
-# Calls ChatFi's price alert checker every 5 minutes. Needs the repo secret CRON_SECRET.
+# Calls ChatFi's price alert checker every 5 minutes. Needs the repo secret ALERTS_SECRET.
 on:
   schedule:
     - cron: "*/5 * * * *"
@@ -8,4 +8,6 @@ jobs:
   tick:
     runs-on: ubuntu-latest
     steps:
-      - run: curl -fsS -m 55 -H "Authorization: Bearer ${{ secrets.CRON_SECRET }}" https://pay.chatfi.pro/api/cron/price-alerts
+      - name: Check price alerts
+        run: |
+          curl -fsS -m 55 -H "Authorization: Bearer ${{ secrets.ALERTS_SECRET }}" https://pay.chatfi.pro/api/cron/price-alerts
