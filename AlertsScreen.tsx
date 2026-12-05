@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import Attribution from './Attribution';
 import { View, Modal, TouchableOpacity, ScrollView, TextInput, Switch, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/shared/AppText';
@@ -157,7 +158,7 @@ export default function AlertsScreen({ visible, onClose, tokens, solBalance }: {
             </View>
           ))}
           <Text style={{ color: '#6d6d6d', fontSize: 12, textAlign: 'center', marginTop: 24, lineHeight: 18 }}>
-            Checked every few minutes. You get a notification when the price is crossed.{'\n'}Prices by CoinGecko.
+            Checked every few minutes. You get a notification when the price is crossed.{'\n'}<Attribution />
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>

@@ -45,7 +45,7 @@ export function computePins(candles: Candle[], daily: boolean, ev?: Events, symb
       i, t: candles[i].t, kind: tr.kind, dir: tr.kind === 'buy' ? 'up' : 'down', glyph: tr.kind === 'buy' ? 'B' : 'S',
       title: 'Large ' + tr.kind + ', ' + compact(tr.usd), when: whenOf(tr.t),
       k1: 'Size', v1: amt(tr.amount) + (symbol ? ' ' + symbol : ''), k2: 'Price at trade', v2: usd(tr.price),
-      note: 'One of the biggest trades in this pool for this period. Onchain trades by CoinGecko.',
+      note: 'One of the biggest trades in this pool for this period. On-chain data provided by GeckoTerminal.',
       url: 'https://solscan.io/tx/' + tr.tx, linkLabel: 'View transaction on Solscan',
     });
   });
@@ -56,7 +56,7 @@ export function computePins(candles: Candle[], daily: boolean, ev?: Events, symb
     pins.push({
       i, t: candles[i].t, kind: 'news', dir: 'news', glyph: 'N',
       title: newest.title, when: whenOf(newest.t), k1: 'Source', v1: newest.source || 'CoinGecko News', k2: 'Type', v2: 'News',
-      note: 'A headline published around this time. It may or may not have moved the price. News by CoinGecko.',
+      note: 'A headline published around this time. It may or may not have moved the price. Source: CoinGecko.',
       url: newest.url, linkLabel: 'Read the article',
     });
   }

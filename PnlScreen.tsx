@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import Attribution from './Attribution';
 import { View, Modal, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/shared/AppText';
@@ -137,7 +138,7 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
 
             <Text style={{ color: '#6d6d6d', fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 18 }}>
               Trades made in {rng.text}: {res.swaps} swaps{res.notCovered > 0 ? '. ' + res.notCovered + ' token' + (res.notCovered > 1 ? 's' : '') + ' you hold (received by transfer or bought without USDC or SOL) not included' : ''}.
-              {'\n'}SOL prices by CoinGecko.
+              {'\n'}<Attribution />
             </Text>
           </ScrollView>
         )}

@@ -34,3 +34,12 @@ The app calls ChatFi's own `/api/token-check` route. The server asks CoinGecko's
 token's info (holders), its pools (liquidity, age, buy and sell counts) and reads the mint account from Solana
 for the mint and freeze authority. The CoinGecko key stays on the server and is never in the APK. Market data
 by CoinGecko is credited on the result screen.
+
+
+## Wallet connect (Mobile Wallet Adapter)
+
+The Connect chip opens a Mobile Wallet Adapter session as a dApp: the user picks Seeker, Phantom or Solflare, the wallet authorizes and signs a short message, and ChatFi shows profit and loss for that address using CoinGecko pricing. ChatFi never receives keys. ChatFi also registers itself as an MWA wallet for other dApps.
+
+## Attribution
+
+Data is credited as "Data provided by CoinGecko" (linked to coingecko.com/en/api) and on-chain data as "On-chain data provided by GeckoTerminal", following the CoinGecko attribution guide.
