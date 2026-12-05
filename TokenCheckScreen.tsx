@@ -128,7 +128,7 @@ export default function TokenCheckScreen({ visible, onClose, onBuy, initialMint 
                   </View>
                 ))}
               </View>
-              <Text style={{ color: MUTED, fontSize: 12, textAlign: 'center' }}>Market data by CoinGecko</Text>
+              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}><Image source={require('../../assets/logos/coingecko.png')} style={{ width: 20, height: 20, borderRadius: 10 }} /><Text style={{ color: MUTED, fontSize: 12 }}>Market data by CoinGecko</Text></View>
               {onBuy && (
                 <TouchableOpacity onPress={() => { onClose(); onBuy(res.mint, res.symbol); }} style={[btn, { backgroundColor: '#fff' }]}>
                   <Text style={{ color: '#000', fontSize: 16, fontWeight: '700' }}>Buy {res.symbol}</Text>
