@@ -1,8 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { View, Modal, TouchableOpacity, ScrollView, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/shared/AppText';
-import { computePnl, PnlResult, HeldToken } from './pnl';
+import { loadPnl, summarize, PnlRaw, PnlRow, HeldToken } from './pnl';
 import { Pulse, Bone } from './Skeleton';
 
 const GREEN = '#6fd08c', RED = '#f87171', MUTED = '#8a8a8a';
@@ -33,19 +33,29 @@ function Loading() {
   );
 }
 
-export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance }: {
-  visible: boolean; onClose: () => void; pubkey: string; tokens: HeldToken[]; solBalance: number;
+const RANGES: { label: string; days: number | null; text: string }[] = [
+  { label: '1D', days: 1, text: 'the last 24 hours' },
+  { label: '7D', days: 7, text: 'the last 7 days' },
+  { label: '30D', days: 30, text: 'the last 30 days' },
+  { label: 'All', days: null, text: 'all of your history' },
+];
+
+export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance, onTokenPress }: {
+  visible: boolean; onClose: () => void; pubkey: string; tokens: HeldToken[]; solBalance: number; onTokenPress?: (r: PnlRow) => void;
 }) {
-  const [res, setRes] = useState<PnlResult | null>(null);
+  const [raw, setRaw] = useState<PnlRaw | null>(null);
+  const [range, setRange] = useState(3);
+  const rng = RANGES[range];
+  const res = useMemo(() => (raw ? summarize(raw, rng.days) : null), [raw, range]);
   const [err, setErr] = useState('');
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     if (!visible || !pubkey) return;
     let dead = false;
-    setLoading(true); setErr(''); setRes(null);
-    computePnl(pubkey, tokens, solBalance)
-      .then((r) => { if (!dead) setRes(r); })
+    setLoading(true); setErr(''); setRaw(null);
+    loadPnl(pubkey, tokens, solBalance)
+      .then((r) => { if (!dead) setRaw(r); })
       .catch(() => { if (!dead) setErr('Could not load your history. Try again in a moment.'); })
       .finally(() => { if (!dead) setLoading(false); });
     return () => { dead = true; };
@@ -67,6 +77,13 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
         {res && (
           <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }}>
             <View style={{ backgroundColor: '#141414', borderRadius: 24, padding: 18 }}>
+              <View style={{ flexDirection: 'row', marginBottom: 14 }}>
+                {RANGES.map((x, i) => (
+                  <TouchableOpacity key={x.label} onPress={() => setRange(i)} style={{ paddingHorizontal: 16, paddingVertical: 7, borderRadius: 999, marginRight: 8, backgroundColor: i === range ? '#fff' : '#222' }}>
+                    <Text style={{ color: i === range ? '#000' : '#9a9a9a', fontWeight: '700', fontSize: 13 }}>{x.label}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
               <Text style={{ color: MUTED, fontSize: 11, letterSpacing: 1.4 }}>TOTAL PROFIT AND LOSS</Text>
               <Text style={{ color: col(res.total), fontSize: 36, fontWeight: 'bold', marginTop: 4 }}>{usd(res.total)}</Text>
               <View style={{ flexDirection: 'row', marginTop: 14 }}>
@@ -83,17 +100,17 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
 
             {res.rows.length === 0 ? (
               <Text style={{ color: MUTED, textAlign: 'center', marginTop: 28, lineHeight: 20 }}>
-                No priced swaps found yet. Buy a token with USDC or SOL in the app and it will show up here.
+                No priced trades in {rng.text}. Trades made with USDC or SOL in the app show up here.
               </Text>
             ) : (
               <View style={{ marginTop: 20 }}>
                 {res.rows.map((r) => {
                   const net = r.unrealized + r.realized;
                   const sub = r.avgBuy != null
-                    ? 'Avg buy ' + px(r.avgBuy) + (r.coverage < 0.98 && r.held > 0 ? ' · ' + Math.round(r.coverage * 100) + '% of balance covered' : '')
+                    ? 'Avg buy ' + px(r.avgBuy) + (rng.days == null && r.coverage < 0.98 && r.held > 0 ? ' · ' + Math.round(r.coverage * 100) + '% of balance covered' : '')
                     : r.held > 0 ? 'No cost data for your balance' : 'Sold out';
                   return (
-                    <View key={r.mint} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderTopWidth: 1, borderTopColor: '#1c1c1c' }}>
+                    <TouchableOpacity key={r.mint} activeOpacity={0.7} onPress={() => onTokenPress && onTokenPress(r)} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderTopWidth: 1, borderTopColor: '#1c1c1c' }}>
                       {r.logo ? (
                         <Image source={{ uri: r.logo }} style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: '#222' }} />
                       ) : (
@@ -112,14 +129,14 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
                         </View>
                         {r.pct != null && r.held > 0 ? <Text style={{ color: col(r.pct), fontSize: 12 }}>{(r.pct >= 0 ? '+' : '') + r.pct.toFixed(1) + '%'}</Text> : null}
                       </View>
-                    </View>
+                    </TouchableOpacity>
                   );
                 })}
               </View>
             )}
 
             <Text style={{ color: '#6d6d6d', fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 18 }}>
-              Based on {res.swaps} swaps from your history{res.notCovered > 0 ? '. ' + res.notCovered + ' token' + (res.notCovered > 1 ? 's' : '') + ' you hold (received by transfer or bought without USDC or SOL) not included' : ''}.
+              Trades made in {rng.text}: {res.swaps} swaps{res.notCovered > 0 ? '. ' + res.notCovered + ' token' + (res.notCovered > 1 ? 's' : '') + ' you hold (received by transfer or bought without USDC or SOL) not included' : ''}.
               {'\n'}SOL prices by CoinGecko.
             </Text>
           </ScrollView>

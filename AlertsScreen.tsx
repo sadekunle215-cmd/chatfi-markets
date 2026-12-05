@@ -8,6 +8,7 @@ import { Pulse, Bone } from './Skeleton';
 const API = 'https://pay.chatfi.pro/api/app/price-alerts';
 const MUTED = '#8a8a8a', GREEN = '#6fd08c', RED = '#f87171';
 type Alert = { id: string; mint: string; symbol: string; direction: 'above' | 'below'; target: number; enabled: boolean; fired: boolean; firedPrice: number | null };
+const amount = (n: number) => (n >= 1000 ? Math.round(n).toLocaleString('en-US') : String(+n.toPrecision(5)));
 const px = (n: number) => '$' + (n >= 1 ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(+n.toPrecision(3)));
 
 async function call(method: string, qs = '', body?: any) {
@@ -82,13 +83,20 @@ export default function AlertsScreen({ visible, onClose, tokens, solBalance }: {
         <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 60 }} keyboardShouldPersistTaps="handled">
           <View style={{ backgroundColor: '#141414', borderRadius: 20, padding: 16 }}>
             <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16, marginBottom: 12 }}>New alert</Text>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
+            <Text style={{ color: MUTED, fontSize: 12, marginBottom: 8 }}>Choose a token you hold</Text>
+            <ScrollView style={{ maxHeight: 230, marginBottom: 12 }} nestedScrollEnabled showsVerticalScrollIndicator={false}>
               {list.map(t => {
                 const on = t.mint === sel;
+                const usd = t.price > 0 ? t.amount * t.price : 0;
                 return (
-                  <TouchableOpacity key={t.mint} onPress={() => setSel(t.mint)} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: 999, marginRight: 8, backgroundColor: on ? '#fff' : '#222' }}>
-                    <Logo uri={t.logoURI} label={t.symbol} size={26} />
-                    <Text style={{ color: on ? '#000' : '#bdbdbd', fontWeight: '700', marginLeft: 8 }}>{t.symbol}</Text>
+                  <TouchableOpacity key={t.mint} onPress={() => setSel(t.mint)} activeOpacity={0.8}
+                    style={{ flexDirection: 'row', alignItems: 'center', padding: 10, marginBottom: 8, borderRadius: 14, borderWidth: 1.5, borderColor: on ? '#fff' : '#262626', backgroundColor: '#1a1a1a' }}>
+                    <Logo uri={t.logoURI} label={t.symbol} size={36} />
+                    <View style={{ flex: 1, marginLeft: 12 }}>
+                      <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 15 }}>{t.symbol}</Text>
+                      <Text style={{ color: MUTED, fontSize: 12 }}>{amount(t.amount)} {t.symbol}{usd >= 0.01 ? ' · ≈ $' + usd.toLocaleString('en-US', { maximumFractionDigits: 2 }) : ''}</Text>
+                    </View>
+                    <Ionicons name={on ? 'radio-button-on' : 'radio-button-off'} size={20} color={on ? '#fff' : '#555'} />
                   </TouchableOpacity>
                 );
               })}

@@ -1,8 +1,9 @@
-// Portfolio profit and loss for a Solana wallet.
-// Cost basis comes from the wallet's own swap history (Helius), valued in USD through USDC/USDT
-// or through SOL priced by CoinGecko at the time of each swap. Current prices are the ones the
-// app already holds. Tokens that arrived by transfer, or swaps that cannot be priced, are left
-// out and reported as "not covered" instead of being guessed.
+// Portfolio profit and loss for a Solana wallet, for any time range.
+// Cost basis comes from the wallet's own swap history (Helius), valued in USD through USDC/USDT or
+// through SOL priced by CoinGecko at the time of each swap. Buys are kept as lots and sells use the
+// oldest lots first, so a range like "7 days" means: profit from sales made in that range, plus the
+// open profit on what you bought in that range and still hold. Anything that cannot be priced
+// honestly (tokens received by transfer, swaps between two unpriced tokens) is left out and counted.
 const HELIUS_API = 'https://pay.chatfi.pro/api/helius-rest';
 const CG = 'https://api.coingecko.com/api/v3';
 export const SOL_MINT = 'So11111111111111111111111111111111111111112';
@@ -18,6 +19,15 @@ export type PnlRow = {
   avgBuy: number | null; unrealized: number; realized: number; pct: number | null; coverage: number;
 };
 export type PnlResult = { rows: PnlRow[]; unrealized: number; realized: number; total: number; swaps: number; notCovered: number };
+type Lot = { t: number; qty: number; cost: number };
+export type PnlRaw = {
+  lots: Record<string, Lot[]>;
+  realized: { mint: string; t: number; pnl: number }[];
+  held: Record<string, HeldToken>;
+  meta: Record<string, { symbol: string; logo?: string }>;
+  swapTimes: number[];
+  notCovered: number;
+};
 
 async function fetchSwaps(pubkey: string): Promise<any[]> {
   const all: any[] = [];
@@ -72,15 +82,15 @@ function legsOf(tx: any, pubkey: string): Record<string, number> {
   return m;
 }
 
-export async function computePnl(pubkey: string, tokens: HeldToken[], solBalance: number): Promise<PnlResult> {
+export async function loadPnl(pubkey: string, tokens: HeldToken[], solBalance: number): Promise<PnlRaw> {
   const swaps = (await fetchSwaps(pubkey)).filter((t: any) => t && t.timestamp && !t.transactionError);
   swaps.sort((a: any, b: any) => a.timestamp - b.timestamp);
   const t0 = swaps.length ? swaps[0].timestamp : Math.floor(Date.now() / 1000) - 86400;
   const sp = await solPrices(t0, Math.floor(Date.now() / 1000));
 
-  const pos: Record<string, { qty: number; cost: number; realized: number }> = {};
-  const get = (m: string) => (pos[m] = pos[m] || { qty: 0, cost: 0, realized: 0 });
-  let used = 0;
+  const lots: Record<string, Lot[]> = {};
+  const realized: PnlRaw['realized'] = [];
+  const swapTimes: number[] = [];
 
   for (const tx of swaps) {
     const legs = legsOf(tx, pubkey);
@@ -99,57 +109,83 @@ export async function computePnl(pubkey: string, tokens: HeldToken[], solBalance
     cands.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
     const [mint, v] = cands[0];
     const amt = Math.abs(v);
-    const p = get(mint);
-    if (wantSign === 1) { p.qty += amt; p.cost += usd; }
-    else {
-      const sellQty = Math.min(amt, p.qty);
-      if (sellQty > 0 && p.qty > 0) {
-        const avg = p.cost / p.qty;
-        p.realized += usd * (sellQty / amt) - avg * sellQty;
-        p.qty -= sellQty; p.cost -= avg * sellQty;
+    const ms = tx.timestamp * 1000;
+    const L = (lots[mint] = lots[mint] || []);
+    if (wantSign === 1) {
+      L.push({ t: ms, qty: amt, cost: usd });
+    } else {
+      let remaining = amt;
+      const perUnit = usd / amt;
+      let pnl = 0, used = 0;
+      while (remaining > 0 && L.length) {
+        const lot = L[0];
+        const take = Math.min(lot.qty, remaining);
+        const costPart = lot.cost * (take / lot.qty);
+        pnl += take * perUnit - costPart;
+        lot.qty -= take; lot.cost -= costPart; remaining -= take; used += take;
+        if (lot.qty <= 1e-12) L.shift();
       }
+      if (used > 0) realized.push({ mint, t: ms, pnl });
     }
-    used++;
+    swapTimes.push(ms);
   }
 
   const held: Record<string, HeldToken> = {};
   tokens.forEach((t) => { if (t.mint && !STABLES.has(t.mint) && t.amount > 0) held[t.mint] = t; });
   if (solBalance > 0) held[SOL_MINT] = { mint: SOL_MINT, symbol: 'SOL', amount: solBalance, price: sp.now || held[SOL_MINT]?.price || 0, logoURI: SOL_LOGO };
 
-  const rows: PnlRow[] = [];
-  let notCovered = 0;
-  const mints = new Set<string>([...Object.keys(pos), ...Object.keys(held)]);
-  mints.forEach((mint) => {
-    const p = pos[mint];
-    const h = held[mint];
-    if (!p || (p.qty <= 0 && Math.abs(p.realized) < 0.005)) { if (h) notCovered++; return; }
-    const price = h && h.price > 0 ? h.price : null;
-    const heldAmt = h ? h.amount : 0;
-    const tracked = Math.min(p.qty, heldAmt);
-    const avg = p.qty > 0 ? p.cost / p.qty : null;
-    const unreal = avg != null && price != null ? tracked * (price - avg) : 0;
-    rows.push({
-      mint, symbol: h?.symbol || mint.slice(0, 4), logo: h?.logoURI, held: heldAmt, price, avgBuy: avg,
-      unrealized: unreal, realized: p.realized,
-      pct: avg != null && price != null && avg > 0 ? (price / avg - 1) * 100 : null,
-      coverage: heldAmt > 0 ? Math.min(1, tracked / heldAmt) : 1,
-    });
+  const mints = new Set<string>([...Object.keys(lots), ...realized.map((r) => r.mint)]);
+  const meta: PnlRaw['meta'] = {};
+  mints.forEach((m) => {
+    const h = held[m];
+    meta[m] = { symbol: h?.symbol || (m === SOL_MINT ? 'SOL' : m.slice(0, 4)), logo: h?.logoURI || (m === SOL_MINT ? SOL_LOGO : undefined) };
   });
   // Tokens that are no longer held have no name or logo yet: look them up so rows never show a raw address.
-  await Promise.all(rows.filter((r) => !r.logo || r.symbol === r.mint.slice(0, 4)).map(async (r) => {
-    if (r.mint === SOL_MINT) { r.symbol = 'SOL'; r.logo = r.logo || SOL_LOGO; return; }
+  await Promise.all(Array.from(mints).filter((m) => !meta[m].logo || meta[m].symbol === m.slice(0, 4)).map(async (m) => {
     try {
-      const res = await fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + r.mint);
+      const res = await fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + m);
       const d: any = await res.json();
-      const t = Array.isArray(d) ? d.find((x: any) => (x.id || x.address) === r.mint) || d[0] : null;
+      const t = Array.isArray(d) ? d.find((x: any) => (x.id || x.address) === m) || d[0] : null;
       if (t) {
-        if (t.symbol) r.symbol = t.symbol;
-        r.logo = t.icon || t.logoURI || t.image || r.logo;
+        if (t.symbol) meta[m].symbol = t.symbol;
+        meta[m].logo = t.icon || t.logoURI || t.image || meta[m].logo;
       }
     } catch {}
   }));
+
+  let notCovered = 0;
+  Object.keys(held).forEach((m) => { if (!(lots[m] && lots[m].length) && !realized.some((r) => r.mint === m)) notCovered++; });
+  return { lots, realized, held, meta, swapTimes, notCovered };
+}
+
+// days = 1, 7, 30, or null for everything.
+export function summarize(raw: PnlRaw, days: number | null): PnlResult {
+  const since = days ? Date.now() - days * 86400000 : 0;
+  const rows: PnlRow[] = [];
+  const mints = new Set<string>([...Object.keys(raw.lots), ...raw.realized.map((r) => r.mint)]);
+  mints.forEach((mint) => {
+    const real = raw.realized.filter((r) => r.mint === mint && r.t >= since).reduce((s, r) => s + r.pnl, 0);
+    const open = (raw.lots[mint] || []).filter((l) => l.t >= since);
+    const allQty = (raw.lots[mint] || []).reduce((s, l) => s + l.qty, 0);
+    const qty = open.reduce((s, l) => s + l.qty, 0);
+    const cost = open.reduce((s, l) => s + l.cost, 0);
+    if (qty <= 0 && Math.abs(real) < 0.005) return;
+    const h = raw.held[mint];
+    const price = h && h.price > 0 ? h.price : null;
+    const heldAmt = h ? h.amount : 0;
+    const tracked = Math.min(qty, heldAmt);
+    const avg = qty > 0 ? cost / qty : null;
+    const unreal = avg != null && price != null ? tracked * (price - avg) : 0;
+    const m = raw.meta[mint] || { symbol: mint.slice(0, 4) };
+    rows.push({
+      mint, symbol: m.symbol, logo: m.logo, held: heldAmt, price, avgBuy: avg,
+      unrealized: unreal, realized: real,
+      pct: avg != null && price != null && avg > 0 ? (price / avg - 1) * 100 : null,
+      coverage: heldAmt > 0 ? Math.min(1, allQty / heldAmt) : 1,
+    });
+  });
   rows.sort((a, b) => Math.abs(b.unrealized + b.realized) - Math.abs(a.unrealized + a.realized));
   const unrealized = rows.reduce((s, r) => s + r.unrealized, 0);
   const realized = rows.reduce((s, r) => s + r.realized, 0);
-  return { rows, unrealized, realized, total: unrealized + realized, swaps: used, notCovered };
+  return { rows, unrealized, realized, total: unrealized + realized, swaps: raw.swapTimes.filter((t) => t >= since).length, notCovered: raw.notCovered };
 }
