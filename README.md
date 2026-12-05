@@ -10,4 +10,10 @@ comes from tokens sold; unrealized PnL from what is still held at today's price.
 cannot be priced honestly (tokens received by transfer, swaps between two unpriced tokens) is
 reported as not covered instead of guessed.
 
-More coming: chart pins from CoinGecko onchain trades and news, and price alerts.
+## Price alerts
+
+`AlertsScreen.tsx`. Set a target price for any token you hold. A scheduled job (the workflow in
+`.github/workflows/price-alerts.yml`, every 5 minutes) asks ChatFi's server to check CoinGecko prices and
+send a push notification when a target is crossed.
+
+More coming: chart pins from CoinGecko onchain trades and news.
