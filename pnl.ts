@@ -6,6 +6,7 @@
 const HELIUS_API = 'https://pay.chatfi.pro/api/helius-rest';
 const CG = 'https://api.coingecko.com/api/v3';
 export const SOL_MINT = 'So11111111111111111111111111111111111111112';
+export const SOL_LOGO = 'https://raw.githubusercontent.com/solana-labs/token-list/main/assets/mainnet/So11111111111111111111111111111111111111112/logo.png';
 const STABLES = new Set([
   'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v',
   'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB',
@@ -113,7 +114,7 @@ export async function computePnl(pubkey: string, tokens: HeldToken[], solBalance
 
   const held: Record<string, HeldToken> = {};
   tokens.forEach((t) => { if (t.mint && !STABLES.has(t.mint) && t.amount > 0) held[t.mint] = t; });
-  if (solBalance > 0) held[SOL_MINT] = { mint: SOL_MINT, symbol: 'SOL', amount: solBalance, price: sp.now || held[SOL_MINT]?.price || 0 };
+  if (solBalance > 0) held[SOL_MINT] = { mint: SOL_MINT, symbol: 'SOL', amount: solBalance, price: sp.now || held[SOL_MINT]?.price || 0, logoURI: SOL_LOGO };
 
   const rows: PnlRow[] = [];
   let notCovered = 0;
@@ -134,6 +135,19 @@ export async function computePnl(pubkey: string, tokens: HeldToken[], solBalance
       coverage: heldAmt > 0 ? Math.min(1, tracked / heldAmt) : 1,
     });
   });
+  // Tokens that are no longer held have no name or logo yet: look them up so rows never show a raw address.
+  await Promise.all(rows.filter((r) => !r.logo || r.symbol === r.mint.slice(0, 4)).map(async (r) => {
+    if (r.mint === SOL_MINT) { r.symbol = 'SOL'; r.logo = r.logo || SOL_LOGO; return; }
+    try {
+      const res = await fetch('https://lite-api.jup.ag/tokens/v2/search?query=' + r.mint);
+      const d: any = await res.json();
+      const t = Array.isArray(d) ? d.find((x: any) => (x.id || x.address) === r.mint) || d[0] : null;
+      if (t) {
+        if (t.symbol) r.symbol = t.symbol;
+        r.logo = t.icon || t.logoURI || t.image || r.logo;
+      }
+    } catch {}
+  }));
   rows.sort((a, b) => Math.abs(b.unrealized + b.realized) - Math.abs(a.unrealized + a.realized));
   const unrealized = rows.reduce((s, r) => s + r.unrealized, 0);
   const realized = rows.reduce((s, r) => s + r.realized, 0);

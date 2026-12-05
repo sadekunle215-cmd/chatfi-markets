@@ -3,7 +3,7 @@
 // moves and the volume spikes. Trade and news pins from CoinGecko come on top of this.
 export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
 export type Pin = {
-  i: number; t: number; kind: 'up' | 'down' | 'vol'; glyph: string; title: string; when: string;
+  i: number; t: number; kind: 'up' | 'down' | 'vol'; dir: 'up' | 'down'; glyph: string; title: string; when: string;
   k1: string; v1: string; k2: string; v2: string; note: string;
 };
 
@@ -38,7 +38,7 @@ export function computePins(candles: Candle[], daily: boolean, max = 4): Pin[] {
       ? d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
       : d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     return {
-      i: s.i, t: c.t, kind,
+      i: s.i, t: c.t, kind, dir: r >= 0 ? 'up' : 'down',
       glyph: kind === 'up' ? '↑' : kind === 'down' ? '↓' : 'V',
       title: big ? (r >= 0 ? 'Up ' : 'Down ') + Math.abs(r * 100).toFixed(1) + '% in one candle' : 'Volume spike',
       when,

@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { View, Modal, TouchableOpacity, ScrollView, ActivityIndicator, TextInput, Switch, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Modal, TouchableOpacity, ScrollView, TextInput, Switch, KeyboardAvoidingView, Platform, Image } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import Text from '../components/shared/AppText';
-import { HeldToken, SOL_MINT } from './pnl';
+import { HeldToken, SOL_MINT, SOL_LOGO } from './pnl';
+import { Pulse, Bone } from './Skeleton';
 
 const API = 'https://pay.chatfi.pro/api/app/price-alerts';
-const MUTED = '#8a8a8a';
+const MUTED = '#8a8a8a', GREEN = '#6fd08c', RED = '#f87171';
 type Alert = { id: string; mint: string; symbol: string; direction: 'above' | 'below'; target: number; enabled: boolean; fired: boolean; firedPrice: number | null };
 const px = (n: number) => '$' + (n >= 1 ? n.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(+n.toPrecision(3)));
 
@@ -14,6 +15,16 @@ async function call(method: string, qs = '', body?: any) {
   const d: any = await r.json().catch(() => null);
   if (!r.ok) throw new Error(d?.error || 'Something went wrong');
   return d;
+}
+
+function Logo({ uri, label, size }: { uri?: string | null; label: string; size: number }) {
+  return uri ? (
+    <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#262626' }} />
+  ) : (
+    <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#262626', alignItems: 'center', justifyContent: 'center' }}>
+      <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: size * 0.4 }}>{(label || '?').slice(0, 1)}</Text>
+    </View>
+  );
 }
 
 export default function AlertsScreen({ visible, onClose, tokens, solBalance }: { visible: boolean; onClose: () => void; tokens: HeldToken[]; solBalance: number }) {
@@ -26,10 +37,11 @@ export default function AlertsScreen({ visible, onClose, tokens, solBalance }: {
   const [busy, setBusy] = useState(false);
 
   const list: HeldToken[] = [
-    ...(solBalance > 0 ? [{ mint: SOL_MINT, symbol: 'SOL', amount: solBalance, price: 0 }] : []),
+    ...(solBalance > 0 ? [{ mint: SOL_MINT, symbol: 'SOL', amount: solBalance, price: 0, logoURI: SOL_LOGO }] : []),
     ...tokens.filter(t => t.mint && t.amount > 0 && t.symbol !== 'SOL'),
   ];
   const chosen = list.find(t => t.mint === sel);
+  const logoOf = (mint: string) => (mint === SOL_MINT ? SOL_LOGO : tokens.find(t => t.mint === mint)?.logoURI || null);
 
   const load = useCallback(async () => {
     setLoading(true); setErr('');
@@ -71,35 +83,62 @@ export default function AlertsScreen({ visible, onClose, tokens, solBalance }: {
           <View style={{ backgroundColor: '#141414', borderRadius: 20, padding: 16 }}>
             <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16, marginBottom: 12 }}>New alert</Text>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginBottom: 12 }}>
-              {list.map(t => (
-                <TouchableOpacity key={t.mint} onPress={() => setSel(t.mint)} style={{ paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, marginRight: 8, backgroundColor: t.mint === sel ? '#fff' : '#222' }}>
-                  <Text style={{ color: t.mint === sel ? '#000' : '#9a9a9a', fontWeight: '700' }}>{t.symbol}</Text>
-                </TouchableOpacity>
-              ))}
+              {list.map(t => {
+                const on = t.mint === sel;
+                return (
+                  <TouchableOpacity key={t.mint} onPress={() => setSel(t.mint)} style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 6, paddingRight: 14, paddingVertical: 6, borderRadius: 999, marginRight: 8, backgroundColor: on ? '#fff' : '#222' }}>
+                    <Logo uri={t.logoURI} label={t.symbol} size={26} />
+                    <Text style={{ color: on ? '#000' : '#bdbdbd', fontWeight: '700', marginLeft: 8 }}>{t.symbol}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </ScrollView>
             <View style={{ flexDirection: 'row', marginBottom: 12 }}>
-              {(['above', 'below'] as const).map(d => (
-                <TouchableOpacity key={d} onPress={() => setDir(d)} style={{ flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: 12, marginRight: d === 'above' ? 8 : 0, backgroundColor: dir === d ? '#fff' : '#222' }}>
-                  <Text style={{ color: dir === d ? '#000' : '#9a9a9a', fontWeight: '700' }}>{d === 'above' ? 'Goes above' : 'Drops below'}</Text>
-                </TouchableOpacity>
-              ))}
+              {(['above', 'below'] as const).map(d => {
+                const on = dir === d;
+                const c = d === 'above' ? GREEN : RED;
+                return (
+                  <TouchableOpacity key={d} onPress={() => setDir(d)} style={{ flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', paddingVertical: 10, borderRadius: 12, marginRight: d === 'above' ? 8 : 0, backgroundColor: on ? '#fff' : '#222' }}>
+                    <Ionicons name={d === 'above' ? 'arrow-up-circle' : 'arrow-down-circle'} size={20} color={c} />
+                    <Text style={{ color: on ? '#000' : '#9a9a9a', fontWeight: '700', marginLeft: 6 }}>{d === 'above' ? 'Goes above' : 'Drops below'}</Text>
+                  </TouchableOpacity>
+                );
+              })}
             </View>
             <TextInput value={target} onChangeText={setTarget} keyboardType="decimal-pad" placeholder="Target price in USD" placeholderTextColor="#666"
               style={{ backgroundColor: '#0c0c0c', color: '#fff', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 12, fontSize: 16, marginBottom: 12 }} />
             <TouchableOpacity onPress={create} disabled={busy} style={{ backgroundColor: '#fff', borderRadius: 14, paddingVertical: 14, alignItems: 'center', opacity: busy ? 0.5 : 1 }}>
               <Text style={{ color: '#000', fontWeight: 'bold', fontSize: 16 }}>Create alert</Text>
             </TouchableOpacity>
-            {!!err && <Text style={{ color: '#f87171', marginTop: 10, fontSize: 13 }}>{err}</Text>}
+            {!!err && <Text style={{ color: RED, marginTop: 10, fontSize: 13 }}>{err}</Text>}
           </View>
 
           <Text style={{ color: '#fff', fontWeight: 'bold', fontSize: 16, marginTop: 22, marginBottom: 6 }}>Your alerts</Text>
-          {loading && <ActivityIndicator color="#fff" style={{ marginTop: 16 }} />}
+          {loading && (
+            <Pulse>
+              {[0, 1, 2].map(i => (
+                <View key={i} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderTopWidth: 1, borderTopColor: '#1c1c1c' }}>
+                  <Bone w={38} h={38} r={19} />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Bone w={130} h={13} />
+                    <Bone w={80} h={10} style={{ marginTop: 8 }} />
+                  </View>
+                  <Bone w={46} h={26} r={13} />
+                </View>
+              ))}
+            </Pulse>
+          )}
           {!loading && alerts.length === 0 && <Text style={{ color: MUTED, marginTop: 8 }}>No alerts yet.</Text>}
-          {alerts.map(a => (
+          {!loading && alerts.map(a => (
             <View key={a.id} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 13, borderTopWidth: 1, borderTopColor: '#1c1c1c' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: '#fff', fontWeight: 'bold' }}>{a.symbol} {a.direction} {px(a.target)}</Text>
-                <Text style={{ color: MUTED, fontSize: 12 }}>
+              <Logo uri={logoOf(a.mint)} label={a.symbol} size={38} />
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Text style={{ color: '#fff', fontWeight: 'bold' }}>{a.symbol}</Text>
+                  <Ionicons name={a.direction === 'above' ? 'arrow-up-circle' : 'arrow-down-circle'} size={18} color={a.direction === 'above' ? GREEN : RED} style={{ marginLeft: 8, marginRight: 4 }} />
+                  <Text style={{ color: a.direction === 'above' ? GREEN : RED, fontWeight: 'bold' }}>{px(a.target)}</Text>
+                </View>
+                <Text style={{ color: MUTED, fontSize: 12, marginTop: 2 }}>
                   {a.fired ? 'Triggered' + (a.firedPrice ? ' at ' + px(a.firedPrice) : '') + '. Switch on to re-arm.' : a.enabled ? 'Watching' : 'Off'}
                 </Text>
               </View>
