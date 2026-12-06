@@ -5,7 +5,7 @@ import bs58 from 'bs58';
 import nacl from 'tweetnacl';
 import * as SecureStore from 'expo-secure-store';
 import { Buffer } from 'buffer';
-import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol';
+import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol-web3js';
 
 // Connects an external Solana wallet (Seeker, Phantom, Solflare...) through Mobile Wallet Adapter.
 // The wallet signs a short message and the ed25519 signature is verified here against the wallet's
@@ -18,6 +18,16 @@ let cache: Conn | null = null;
 function addrBytes(a: string): Uint8Array | null {
   try { const b = Buffer.from(a, 'base64'); if (b.length === 32) return new Uint8Array(b); } catch (e) {}
   try { const b = bs58.decode(a); if (b.length === 32) return new Uint8Array(b); } catch (e) {}
+  return null;
+}
+// The wallet may hand the signed payload back as bytes or as base64 text.
+function toBytes(x: any): Uint8Array | null {
+  try {
+    if (!x) return null;
+    if (typeof x === 'string') return new Uint8Array(Buffer.from(x, 'base64'));
+    if (x instanceof Uint8Array) return x;
+    if (Array.isArray(x) || typeof x.length === 'number') return new Uint8Array(x);
+  } catch (e) {}
   return null;
 }
 // MWA returns message+signature (64 bytes appended), some wallets return only the signature.
@@ -59,13 +69,16 @@ export default function ConnectWalletScreen({ visible, onClose, onViewPnl }: {
         const auth = await wallet.authorize({ cluster: 'mainnet-beta', chain: 'solana:mainnet', identity: IDENTITY } as any);
         const acc = auth.accounts[0];
         const signed = await wallet.signMessages({ addresses: [acc.address], payloads: [payload] });
-        const sp = signed && (signed.signed_payloads || signed)[0];
-        const pub = addrBytes(acc.address);
-        if (!sp || !pub) return { ok: false, address: '', authToken: auth.auth_token };
-        return { ok: verify(payload, new Uint8Array(sp), pub), address: bs58.encode(pub), authToken: auth.auth_token };
+        const raw = signed && (Array.isArray(signed) ? signed[0] : (signed.signed_payloads || signed.signedPayloads || [])[0]);
+        const sp = toBytes(raw);
+        let pub = addrBytes(acc.address);
+        if (!pub && acc.publicKey && acc.publicKey.toBytes) pub = new Uint8Array(acc.publicKey.toBytes());
+        const ok = !!sp && !!pub && verify(payload, sp, pub);
+        const dbg = 'got ' + (raw === undefined ? 'nothing' : typeof raw) + ', length ' + (sp ? sp.length : 0) + ', expected ' + (payload.length + 64);
+        return { ok, address: pub ? bs58.encode(pub) : '', authToken: auth.auth_token, dbg };
       });
       if (!out.ok) {
-        setErr('The wallet did not return a valid signature for its address, so it was not linked.');
+        setErr('The wallet did not return a valid signature for its address, so it was not linked. (' + ((out as any).dbg || '') + ')');
       } else {
         const c = { address: out.address, authToken: out.authToken };
         cache = c; setConn(c);
