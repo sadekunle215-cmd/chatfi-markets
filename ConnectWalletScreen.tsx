@@ -122,7 +122,7 @@ export default function ConnectWalletScreen({ visible, onClose, onViewPnl }: {
             <Text style={{ color: '#fff', fontSize: 18, fontWeight: '700', marginTop: 4 }}>{short(conn.address)}</Text>
             <Text style={{ color: '#fff', fontSize: 13, marginTop: 6 }}>Signature verified for this address</Text>
             <TouchableOpacity style={BTN} activeOpacity={0.85} onPress={() => { onClose(); setTimeout(() => onViewPnl(conn.address), 350); }}>
-              <Text style={{ color: '#000', fontWeight: '800', fontSize: 15 }}>View profit and loss</Text>
+              <Text style={{ color: '#000', fontWeight: '800', fontSize: 15 }}>View PNL analysis</Text>
             </TouchableOpacity>
             <TouchableOpacity style={BTN2} activeOpacity={0.85} onPress={disconnect}>
               <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15 }}>Disconnect</Text>

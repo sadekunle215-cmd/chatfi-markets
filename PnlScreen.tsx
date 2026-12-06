@@ -69,7 +69,7 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
             <Ionicons name="chevron-back" size={26} color="#fff" />
           </TouchableOpacity>
-          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold', marginLeft: 8 }}>Profit and loss</Text>
+          <Text style={{ color: '#fff', fontSize: 18, fontWeight: 'bold', marginLeft: 8 }}>PNL analysis</Text>
         </View>
 
         {loading && <Loading />}
