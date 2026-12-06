@@ -189,3 +189,20 @@ export function summarize(raw: PnlRaw, days: number | null): PnlResult {
   const realized = rows.reduce((s, r) => s + r.realized, 0);
   return { rows, unrealized, realized, total: unrealized + realized, swaps: raw.swapTimes.filter((t) => t >= since).length, notCovered: raw.notCovered };
 }
+
+// CoinGecko categories (Memes, DeFi, AI, RWA...) for the tokens in a wallet, through ChatFi's server.
+export type CatInfo = { group: string; categories: string[] };
+export async function fetchCategories(mints: string[]): Promise<Record<string, CatInfo>> {
+  const out: Record<string, CatInfo> = {};
+  const list = Array.from(new Set(mints)).filter((m) => m && m !== SOL_MINT);
+  if (mints.includes(SOL_MINT)) out[SOL_MINT] = { group: 'Layer 1', categories: [] };
+  for (let i = 0; i < list.length; i += 25) {
+    try {
+      const r = await fetch('https://pay.chatfi.pro/api/token-categories?mints=' + list.slice(i, i + 25).join(','));
+      if (!r.ok) continue;
+      const d: any = await r.json();
+      if (d && typeof d === 'object') Object.assign(out, d);
+    } catch {}
+  }
+  return out;
+}
