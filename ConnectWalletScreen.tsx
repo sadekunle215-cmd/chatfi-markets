@@ -107,7 +107,7 @@ export default function ConnectWalletScreen({ visible, onClose, onViewPnl }: {
     <Modal visible={visible} animationType="slide" presentationStyle="fullScreen" statusBarTranslucent onRequestClose={onClose}>
       <View style={{ flex: 1, backgroundColor: '#000', paddingTop: 54, paddingHorizontal: 20 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>Connect a wallet</Text>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: '800' }}>Analyze wallet</Text>
           <TouchableOpacity onPress={onClose} hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}>
             <Ionicons name="close" size={26} color="#fff" />
           </TouchableOpacity>

@@ -138,8 +138,8 @@ export default function PnlScreen({ visible, onClose, pubkey, tokens, solBalance
 
             <Text style={{ color: '#6d6d6d', fontSize: 12, textAlign: 'center', marginTop: 22, lineHeight: 18 }}>
               Trades made in {rng.text}: {res.swaps} swaps{res.notCovered > 0 ? '. ' + res.notCovered + ' token' + (res.notCovered > 1 ? 's' : '') + ' you hold (received by transfer or bought without USDC or SOL) not included' : ''}.
-              {'\n'}<Attribution />
-            </Text>
+              </Text>
+<View style={{ alignItems: 'center', marginTop: 8 }}><Attribution /></View>
           </ScrollView>
         )}
       </View>

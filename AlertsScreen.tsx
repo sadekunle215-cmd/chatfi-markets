@@ -158,8 +158,8 @@ export default function AlertsScreen({ visible, onClose, tokens, solBalance }: {
             </View>
           ))}
           <Text style={{ color: '#6d6d6d', fontSize: 12, textAlign: 'center', marginTop: 24, lineHeight: 18 }}>
-            Checked every few minutes. You get a notification when the price is crossed.{'\n'}<Attribution />
-          </Text>
+            Checked every few minutes. You get a notification when the price is crossed.</Text>
+<View style={{ alignItems: 'center', marginTop: 8 }}><Attribution /></View>
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>
