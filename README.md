@@ -19,7 +19,7 @@ send a push notification when a target is crossed.
 ## Chart pins
 
 `pins.ts`. Marks the standout candles on a token chart (biggest moves, volume spikes). Tap a pin to open a
-card with the move, the volume and a link to the pool. Large-trade and news pins from CoinGecko come next.
+card with the move, the volume and a link to the pool. Large-trade and news pins from CoinGecko mark the biggest moves on the chart (`pins.ts`, served by ChatFi's `/api/app/chart-events` route).
 
 ## Token check
 
@@ -35,10 +35,16 @@ token's info (holders), its pools (liquidity, age, buy and sell counts) and read
 for the mint and freeze authority. The CoinGecko key stays on the server and is never in the APK. Market data
 by CoinGecko is credited on the result screen.
 
+CoinGecko is used in three more places:
+
+- **Profit and loss** (`pnl.ts`): the wallet's swap history comes from Helius. CoinGecko supplies the SOL price at the time of each swap and today's price, so profit is valued in dollars. The app asks only for public price data, so no key is in the APK.
+- **Price alerts:** a scheduled job asks ChatFi's server to check CoinGecko prices every five minutes.
+- **Chart pins:** ChatFi's `/api/app/chart-events` route asks CoinGecko for the largest onchain trades and the latest news for a token and marks them on the chart.
+
 
 ## Wallet connect (Mobile Wallet Adapter)
 
-The Connect chip opens a Mobile Wallet Adapter session as a dApp: the user picks Seeker, Phantom or Solflare, the wallet authorizes and signs a short message, and ChatFi shows profit and loss for that address using CoinGecko pricing. ChatFi never receives keys. ChatFi also registers itself as an MWA wallet for other dApps.
+The Analyze wallet chip opens a Mobile Wallet Adapter session as a dApp: the user picks Seeker, Phantom or Solflare, the wallet authorizes and signs a short message that ChatFi verifies against the wallet's public key, and ChatFi shows profit and loss for that address using CoinGecko pricing. ChatFi never receives keys.
 
 ## Attribution
 
